@@ -1,0 +1,30 @@
+# Entorno local
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/
+
+# Credenciales y certificados
+.env
+.env.*
+tls/
+*.pem
+*.key
+*.crt
+*.p12
+*.htpasswd
+db-password
+
+# Las pruebas de la máquina se entregan por separado
+evidencias/
+capturas/
+*.log
+*.dump
+*.sql.gz
+*.zip
+*.tgz
+*.pdf
+*.mp4
+*.mkv
