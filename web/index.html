@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incidencias · ServiceDesk</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-content">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">S</span> ServiceDesk</span>
+      <a href="/docs">Documentación de la API</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="page-heading">
+      <h1>Incidencias</h1>
+      <button id="open-create" type="button">Nueva incidencia</button>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <div class="workspace">
+      <section class="panel inbox" aria-labelledby="list-title">
+        <header class="panel-heading">
+          <h2 id="list-title">Listado</h2>
+          <span id="incident-count" class="count"></span>
+        </header>
+        <p id="list-message" class="empty" role="status">Cargando incidencias…</p>
+        <ul id="incident-list" class="incident-list" aria-label="Incidencias"></ul>
+      </section>
+      <section class="panel detail" aria-labelledby="detail-title">
+        <h2 id="detail-title" class="visually-hidden">Detalle de la incidencia</h2>
+        <p id="detail-message" class="empty" role="status">Selecciona una incidencia para ver sus detalles.</p>
+        <div id="incident-detail" hidden>
+          <header class="detail-heading">
+            <div class="meta"><span id="incident-id"></span><span id="incident-priority" class="badge"></span></div>
+            <h3 id="incident-title"></h3>
+            <p id="incident-description" class="description"></p>
+          </header>
+          <form id="status-form" class="status-section">
+            <div>
+              <label for="status">Estado</label>
+              <select id="status" name="status" required>
+                <option value="open">Abierta</option>
+                <option value="in_progress">En curso</option>
+                <option value="closed">Cerrada</option>
+              </select>
+            </div>
+            <button type="submit" class="secondary">Guardar estado</button>
+          </form>
+          <section class="comment-section" aria-labelledby="comment-title">
+            <h3 id="comment-title">Comentarios</h3>
+            <p id="comment-message" class="muted" role="status"></p>
+            <ul id="comment-list" class="comment-list"></ul>
+            <form id="comment-form">
+              <label for="author">Autor</label>
+              <select id="author" name="author" required></select>
+              <label for="comment">Comentario</label>
+              <textarea id="comment" name="comment" rows="3" required></textarea>
+              <button id="send-comment" type="submit">Añadir comentario</button>
+            </form>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="create-dialog" aria-labelledby="create-title">
+    <form id="create-form">
+      <h2 id="create-title">Nueva incidencia</h2>
+      <label for="title">Título</label>
+      <input id="title" name="title" required autofocus>
+      <label for="description">Descripción</label>
+      <textarea id="description" name="description" rows="4" required></textarea>
+      <label for="priority">Prioridad</label>
+      <select id="priority" name="priority" required>
+        <option value="low">Baja</option>
+        <option value="medium" selected>Media</option>
+        <option value="high">Alta</option>
+      </select>
+      <p id="create-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-create" type="button" class="secondary">Cancelar</button>
+        <button type="submit">Crear incidencia</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

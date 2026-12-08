@@ -1,0 +1,8 @@
+**
+!main.py
+!db.py
+!schemas.py
+!metrics.py
+!requirements.txt
+!web/
+!web/**
