@@ -1,0 +1,23 @@
+[Unit]
+Description=API de ServiceDesk
+Wants=postgresql.service
+After=network.target postgresql.service
+
+[Service]
+Type=exec
+User=servicedesk
+Group=servicedesk
+WorkingDirectory=/opt/servicedesk
+Environment=PYTHONUNBUFFERED=1
+LoadCredential=db-password:/etc/servicedesk/db-password
+ExecStart=/opt/servicedesk/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
