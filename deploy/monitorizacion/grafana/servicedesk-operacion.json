@@ -1,0 +1,492 @@
+{
+  "uid": "servicedesk-operacion",
+  "title": "ServiceDesk · Operación",
+  "tags": [
+    "servicedesk"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "API · accesible desde Prometheus",
+      "description": "Última recogida de /metrics. El chequeo /health comprueba aparte la conexión a PostgreSQL.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "min(up{job=\"servicedesk\"})",
+          "legendFormat": "API",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Sin respuesta",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Operativa",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "HTTPS y PostgreSQL · comprobación de salud",
+      "description": "La sonda comprueba el certificado de Nginx y el endpoint /health, incluida la consulta a PostgreSQL.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "min(probe_success{job=\"servicedesk-health\"})",
+          "legendFormat": "Salud",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Sin respuesta",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Operativa",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "CPU ocupada",
+      "description": "Media de las CPU lógicas durante los últimos cinco minutos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{job=\"node\",mode=\"idle\"}[5m])))",
+          "legendFormat": "CPU",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Memoria utilizada",
+      "description": "Proporción del total que no está disponible para nuevas aplicaciones.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node\"} / node_memory_MemTotal_bytes{job=\"node\"}))",
+          "legendFormat": "RAM",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Disco raíz",
+      "description": "Porcentaje de la capacidad que no queda disponible en /.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "100 * (1 - (node_filesystem_avail_bytes{job=\"node\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node\",mountpoint=\"/\"}))",
+          "legendFormat": "Disco /",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Tráfico de red",
+      "description": "Recepción y envío de la interfaz enX0 en bytes por segundo.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "rate(node_network_receive_bytes_total{job=\"node\",device=\"enX0\"}[5m])",
+          "legendFormat": "Recibido",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "rate(node_network_transmit_bytes_total{job=\"node\",device=\"enX0\"}[5m])",
+          "legendFormat": "Enviado",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Peticiones de la API",
+      "description": "Peticiones por segundo, calculadas sobre cinco minutos.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "sum(rate(servicedesk_http_requests_total{job=\"servicedesk\"}[5m])) or on() (max(up{job=\"servicedesk\"} == 1) * 0)",
+          "legendFormat": "Peticiones",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Errores HTTP",
+      "description": "Respuestas 4xx y 5xx por segundo. El 4xx también incluye peticiones válidas a recursos inexistentes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "sum(rate(servicedesk_http_requests_total{job=\"servicedesk\",status=~\"4..\"}[5m])) or on() (max(up{job=\"servicedesk\"} == 1) * 0)",
+          "legendFormat": "4xx",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "sum(rate(servicedesk_http_requests_total{job=\"servicedesk\",status=~\"5..\"}[5m])) or on() (max(up{job=\"servicedesk\"} == 1) * 0)",
+          "legendFormat": "5xx",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Latencia p95 de la API",
+      "description": "Tiempo aproximado por debajo del que termina el 95 % de las peticiones. Solo hay valor cuando se observan peticiones.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "servicedesk-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "servicedesk-prometheus"
+          },
+          "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(servicedesk_http_request_duration_seconds_bucket{job=\"servicedesk\"}[5m])))",
+          "legendFormat": "p95",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+dir=${STATE_DIRECTORY:-/var/lib/servicedesk-backups}
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+staging=$(mktemp -d "$dir/.copia.XXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+
+pg_dump -Fc -d servicedesk -f "$staging/servicedesk.dump"
+pg_restore --list "$staging/servicedesk.dump" > "$staging/contenido.txt"
+(
+    cd "$staging"
+    sha256sum servicedesk.dump > SHA256SUMS
+    sha256sum -c SHA256SUMS
+)
+mv -T -- "$staging" "$dir/$stamp"
+printf 'Copia verificada: %s\n' "$dir/$stamp"
+
+mapfile -t copies < <(find "$dir" -maxdepth 1 -type d -name '????????T??????Z' -printf '%f\n' | sort -r)
+for old in "${copies[@]:7}"; do
+    rm -rf -- "$dir/$old"
+done

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+e=$(realpath -- "$1")
+cert=/etc/ssl/certs/servicedesk.crt
+url=https://localhost/api/incidents
+unit=servicedesk-recovery
+comment='Marcador de la prueba de restauración'
+created=$(curl -fsS --cacert "$cert" --json \
+    '{"title":"Prueba de restauración","description":"Registro temporal de recuperación","priority":"low"}' "$url")
+id=$(jq -er '.id' <<< "$created")
+restored=false
+cleanup() {
+    curl -sS --cacert "$cert" -X DELETE "$url/$id" > /dev/null || true
+    if "$restored"; then
+        systemctl stop "$unit" || true
+        runuser -u postgres -- dropdb --if-exists servicedesk_recovery
+    fi
+}
+trap cleanup EXIT
+
+jq . <<< "$created" > "$e/registro-original.json"
+body=$(jq -cn --arg c "$comment" '{user_id:1,comment:$c}')
+curl -fsS --cacert "$cert" --json "$body" "$url/$id/comments" > "$e/comentario-original.json"
+systemctl start servicedesk-backup
+copy=$(find /var/lib/servicedesk-backups -maxdepth 1 -type d -name '????????T??????Z' | sort | tail -n 1)
+test -n "$copy"
+printf 'Copia para el ensayo: %s\n' "$copy"
+
+start=$(date +%s%N)
+curl -fsS --cacert "$cert" -X DELETE "$url/$id"
+code=$(curl -sS --cacert "$cert" -o /dev/null -w '%{http_code}' "$url/$id")
+test "$code" = 404
+printf 'Pérdida controlada de la incidencia %s: HTTP %s\n' "$id" "$code"
+runuser -u postgres -- /opt/servicedesk-ops/servicedesk-restore "$copy"
+restored=true
+systemd-run --quiet --collect --unit="$unit" --uid=servicedesk --gid=servicedesk \
+    -p LoadCredential=db-password:/etc/servicedesk/db-password \
+    /opt/servicedesk/.venv/bin/python /opt/servicedesk-ops/api-restaurada.py
+test_url=http://127.0.0.1:18000/api/incidents
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$test_url/$id" > "$e/registro-restaurado.json"
+jq -e --argjson id "$id" '.id == $id' "$e/registro-restaurado.json" > /dev/null
+curl -fsS "$test_url/$id/comments" > "$e/comentario-restaurado.json"
+jq -e --arg comment "$comment" 'any(.[]; .comment == $comment)' "$e/comentario-restaurado.json" > /dev/null
+ms=$((($(date +%s%N) - start) / 1000000))
+printf 'Incidencia y comentario comprobados por HTTP. RTO observado: %s ms.\n' "$ms"

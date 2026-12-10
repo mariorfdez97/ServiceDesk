@@ -1,0 +1,62 @@
+groups:
+  - name: servicedesk
+    rules:
+      - alert: ServiceDeskAPIDown
+        expr: up{job="servicedesk"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus no puede consultar la API
+          description: El destino de métricas de ServiceDesk lleva un minuto sin responder.
+
+      - alert: ServiceDeskHighCPU
+        expr: |
+          100 * (1 - avg by (job, instance) (
+            rate(node_cpu_seconds_total{job="node",mode="idle"}[1m])
+          )) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: CPU de la VM por encima del 90 %
+          description: La CPU ocupada lleva cinco minutos superando el umbral.
+
+      - alert: ServiceDeskHighHTTP5xx
+        expr: |
+          (
+            sum by (job, instance) (increase(servicedesk_http_requests_total{job="servicedesk",status=~"5.."}[5m]))
+            /
+            sum by (job, instance) (increase(servicedesk_http_requests_total{job="servicedesk"}[5m]))
+          ) > 0.05
+          and
+          sum by (job, instance) (increase(servicedesk_http_requests_total{job="servicedesk"}[5m])) >= 20
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Proporción elevada de respuestas HTTP 5xx
+          description: Más del 5 % de las respuestas son 5xx con al menos 20 peticiones en cinco minutos.
+
+      - alert: ServiceDeskDiskSpaceLow
+        expr: |
+          100 * (1 -
+            node_filesystem_avail_bytes{job="node",mountpoint=~"/|/mnt/servicedesk-prueba"}
+            /
+            node_filesystem_size_bytes{job="node",mountpoint=~"/|/mnt/servicedesk-prueba"}
+          ) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Poco espacio disponible en el sistema de archivos
+          description: Menos del 15 % de la capacidad del montaje está disponible para los procesos.
+
+      - alert: ServiceDeskDatabaseUnavailable
+        expr: probe_http_status_code{job="servicedesk-health"} == 503
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: ServiceDesk no puede consultar PostgreSQL
+          description: La comprobación HTTPS de /health lleva un minuto devolviendo HTTP 503.

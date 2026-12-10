@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+load_pid=$1
+e=$(realpath -- "$2")
+ops=/opt/servicedesk-ops
+status=0
+
+# Terminar la medida de carga antes de alterar el servicio.
+for attempt in {1..120}; do
+    if ! kill -0 "$load_pid" 2>/dev/null; then
+        break
+    fi
+    sleep 2
+done
+if kill -0 "$load_pid" 2>/dev/null; then
+    printf 'La prueba de carga sigue activa. Se aplazan los ensayos de fallo.\n' >&2
+    exit 1
+fi
+
+if ! bash "$ops/prueba-restauracion" "$e/fase-12" > "$e/fase-12/restauracion.log"; then
+    printf 'Falló el ensayo de restauración.\n' >&2
+    status=1
+fi
+
+for scenario in api db; do
+    if ! python3 "$ops/prueba-incidentes.py" "$scenario" "$e/fase-14" > "$e/fase-14/$scenario.json"; then
+        printf 'Falló el incidente %s.\n' "$scenario" >&2
+        status=1
+    fi
+done
+
+if ! python3 "$ops/prueba-incidentes.py" presion "$e/fase-14"; then
+    printf 'Falló la prueba de CPU o disco.\n' >&2
+    status=1
+fi
+
+curl -fsS http://127.0.0.1:9080/events > "$e/fase-08/webhook.json"
+systemctl is-active nginx servicedesk-api postgresql@18-main
+exit "$status"

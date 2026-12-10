@@ -1,0 +1,18 @@
+[Unit]
+Description=Receptor de alertas de ServiceDesk
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/servicedesk-ops/receptor.py
+DynamicUser=true
+StateDirectory=servicedesk-notificaciones
+StateDirectoryMode=0750
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

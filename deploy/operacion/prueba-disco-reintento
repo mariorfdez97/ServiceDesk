@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+e=$(realpath -- "$1")
+while systemctl is-active --quiet servicedesk-ensayos; do
+    sleep 3
+done
+
+if jq -e '.deteccion_segundos > 0' "$e/disco.json" > /dev/null 2>&1; then
+    exit 0
+fi
+
+if [[ -f "$e/disco.json" ]]; then
+    cp -- "$e/disco.json" "$e/disco-intento-inicial.json"
+fi
+exec python3 /opt/servicedesk-ops/prueba-incidentes.py disco "$e"

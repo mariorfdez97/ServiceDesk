@@ -1,0 +1,88 @@
+rule_files:
+  - servicedesk.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="servicedesk",instance="api"}'
+        values: '0+0x24'
+      - series: 'node_cpu_seconds_total{job="node",instance="vm",cpu="0",mode="idle"}'
+        values: '0+1x24'
+      - series: 'node_cpu_seconds_total{job="node",instance="vm",cpu="1",mode="idle"}'
+        values: '0+1x24'
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api",status="200"}'
+        values: '0+4x24'
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api",status="500"}'
+        values: '0+1x24'
+      - series: 'node_filesystem_avail_bytes{job="node",instance="vm",mountpoint="/"}'
+        values: '10+0x24'
+      - series: 'node_filesystem_size_bytes{job="node",instance="vm",mountpoint="/"}'
+        values: '100+0x24'
+      - series: 'probe_http_status_code{job="servicedesk-health",instance="https://127.0.0.1/health"}'
+        values: '503+0x24'
+
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: ServiceDeskAPIDown
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: ServiceDeskDatabaseUnavailable
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ServiceDeskHighCPU
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ServiceDeskDiskSpaceLow
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ServiceDeskAPIDown
+        exp_alerts:
+          - exp_labels: {job: servicedesk, instance: api, severity: critical}
+            exp_annotations:
+              summary: Prometheus no puede consultar la API
+              description: El destino de métricas de ServiceDesk lleva un minuto sin responder.
+      - eval_time: 6m
+        alertname: ServiceDeskHighCPU
+        exp_alerts:
+          - exp_labels: {job: node, instance: vm, severity: warning}
+            exp_annotations:
+              summary: CPU de la VM por encima del 90 %
+              description: La CPU ocupada lleva cinco minutos superando el umbral.
+      - eval_time: 6m
+        alertname: ServiceDeskHighHTTP5xx
+        exp_alerts:
+          - exp_labels: {job: servicedesk, instance: api, severity: warning}
+            exp_annotations:
+              summary: Proporción elevada de respuestas HTTP 5xx
+              description: Más del 5 % de las respuestas son 5xx con al menos 20 peticiones en cinco minutos.
+      - eval_time: 6m
+        alertname: ServiceDeskDiskSpaceLow
+        exp_alerts:
+          - exp_labels: {job: node, instance: vm, mountpoint: "/", severity: warning}
+            exp_annotations:
+              summary: Poco espacio disponible en el sistema de archivos
+              description: Menos del 15 % de la capacidad del montaje está disponible para los procesos.
+      - eval_time: 6m
+        alertname: ServiceDeskDatabaseUnavailable
+        exp_alerts:
+          - exp_labels: {job: servicedesk-health, instance: "https://127.0.0.1/health", severity: critical}
+            exp_annotations:
+              summary: ServiceDesk no puede consultar PostgreSQL
+              description: La comprobación HTTPS de /health lleva un minuto devolviendo HTTP 503.
+
+  - interval: 15s
+    input_series:
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api-con-404",status="404"}'
+        values: '0+5x24'
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api-con-404",status="200"}'
+        values: '0+5x24'
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api-poco-trafico",status="500"}'
+        values: '0+0x12 3+0x11'
+      - series: 'servicedesk_http_requests_total{job="servicedesk",instance="api-poco-trafico",status="200"}'
+        values: '0+0x24'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ServiceDeskHighHTTP5xx
+        exp_alerts: []

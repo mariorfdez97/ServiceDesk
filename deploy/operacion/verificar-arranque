@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+e=$1
+antes=$(cat "$e/boot-antes.txt")
+ahora=$(cat /proc/sys/kernel/random/boot_id)
+test "$antes" != "$ahora"
+printf 'Arranque anterior: %s\nArranque nuevo: %s\n' "$antes" "$ahora"
+uptime -s
+
+services=(
+    nginx servicedesk-api postgresql@18-main prometheus grafana-server
+    prometheus-node-exporter prometheus-blackbox-exporter prometheus-alertmanager
+    servicedesk-receptor servicedesk-backup.timer ufw
+)
+for service in "${services[@]}"; do
+    printf '%s: ' "$service"
+    systemctl is-active "$service"
+done
+
+pg_isready
+cert=/etc/ssl/certs/servicedesk.crt
+printf 'HTTPS /health: '
+curl -fsS --cacert "$cert" https://localhost/health
+printf '\nGrafana: '
+curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/health | jq -c '{database,version}'
+
+prom=http://127.0.0.1:9090/api/v1/targets
+for attempt in {1..20}; do
+    if targets=$(curl -fsS "$prom") && jq -e '
+        [.data.activeTargets[] | select(.health == "up")] | length == 4
+    ' <<< "$targets" > /dev/null; then
+        jq -r '.data.activeTargets[] | [.labels.job,.health] | @tsv' <<< "$targets"
+        break
+    fi
+    sleep 3
+done
+jq -e '[.data.activeTargets[] | select(.health == "up")] | length == 4' <<< "$targets" > /dev/null
+printf 'Alertmanager: '
+curl -fsS http://127.0.0.1:9093/-/ready
+printf 'Eventos conservados en el receptor: '
+curl -fsS http://127.0.0.1:9080/events | jq length
+systemctl list-timers servicedesk-backup.timer --no-pager

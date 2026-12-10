@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 ]]; then
+    printf 'Uso: %s DIRECTORIO_DE_COPIA\n' "$0" >&2
+    exit 2
+fi
+
+copy=$(realpath -- "$1")
+case "$copy" in
+    /var/lib/servicedesk-backups/*) ;;
+    *) printf 'La copia debe estar en /var/lib/servicedesk-backups.\n' >&2; exit 2 ;;
+esac
+target=servicedesk_recovery
+cd "$copy"
+sha256sum -c SHA256SUMS
+pg_restore --list servicedesk.dump > /dev/null
+createdb --template=template0 "$target"
+trap 'dropdb --if-exists "$target"' ERR
+pg_restore --exit-on-error --single-transaction --dbname="$target" servicedesk.dump
+psql -X -v ON_ERROR_STOP=1 -d postgres -c \
+    "REVOKE CONNECT ON DATABASE servicedesk_recovery FROM PUBLIC;
+     GRANT CONNECT ON DATABASE servicedesk_recovery TO servicedesk_app;"
+trap - ERR
+printf 'Restauración verificada en %s\n' "$target"

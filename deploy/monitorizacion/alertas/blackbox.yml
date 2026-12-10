@@ -1,0 +1,9 @@
+modules:
+  servicedesk_health:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      tls_config:
+        ca_file: /etc/ssl/certs/servicedesk.crt

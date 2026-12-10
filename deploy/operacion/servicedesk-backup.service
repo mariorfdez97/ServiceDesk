@@ -1,0 +1,16 @@
+[Unit]
+Description=Copia verificada de PostgreSQL para ServiceDesk
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+StateDirectory=servicedesk-backups
+StateDirectoryMode=0700
+ExecStart=/bin/bash /opt/servicedesk-ops/servicedesk-backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
