@@ -1,0 +1,68 @@
+"""Prueba las operaciones de una incidencia temporal en el servidor local."""
+
+import argparse
+import json
+import ssl
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+
+def peticion(metodo, ruta, codigo, datos=None):
+    cuerpo = json.dumps(datos).encode("utf-8") if datos is not None else None
+    solicitud = Request(servidor + ruta, data=cuerpo, method=metodo)
+    if cuerpo is not None:
+        solicitud.add_header("Content-Type", "application/json")
+
+    with urlopen(solicitud, context=contexto, timeout=8) as respuesta:
+        print(metodo, ruta, respuesta.status)
+        if respuesta.status != codigo:
+            raise RuntimeError(f"Se esperaba HTTP {codigo}")
+        if codigo != 204:
+            return json.load(respuesta)
+
+
+def comprobar():
+    salud = peticion("GET", "/health", 200)
+    if salud.get("database") != "ok":
+        raise RuntimeError("La API no puede consultar PostgreSQL")
+
+    autores = peticion("GET", "/api/users", 200)
+    if not autores:
+        raise RuntimeError("La prueba necesita un autor en la tabla users")
+
+    datos = {
+        "title": "Prueba de conexión",
+        "description": "Comprobar el cambio de estado y los comentarios",
+        "priority": "low",
+    }
+    nueva = peticion("POST", "/api/incidents", 201, datos)
+    ruta = f"/api/incidents/{nueva['id']}"
+    try:
+        datos["status"] = "in_progress"
+        peticion("PUT", ruta, 200, datos)
+        guardada = peticion("GET", ruta, 200)
+        if guardada["status"] != datos["status"]:
+            raise RuntimeError("No se guardó el nuevo estado")
+
+        comentario = {"user_id": autores[0]["id"], "comment": "Cambio comprobado"}
+        creado = peticion("POST", ruta + "/comments", 201, comentario)
+        lista = peticion("GET", ruta + "/comments", 200)
+        if creado not in lista or creado["comment"] != comentario["comment"]:
+            raise RuntimeError("El comentario recuperado no coincide")
+    finally:
+        peticion("DELETE", ruta, 204)
+
+
+if __name__ == "__main__":
+    opciones = argparse.ArgumentParser(description=__doc__)
+    opciones.add_argument("--compose", action="store_true", help="Usar el HTTPS local de Compose")
+    servidor = "http://127.0.0.1:8000"
+    contexto = None
+    if opciones.parse_args().compose:
+        servidor = "https://127.0.0.1:8443"
+        raiz = Path(__file__).resolve().parents[1]
+        certificado = raiz / "deploy/contenedores/tls/servicedesk.crt"
+        contexto = ssl.create_default_context(cafile=certificado)
+
+    comprobar()
+    print("Estado y comentario verificados. Incidencia de prueba eliminada.")
