@@ -1,0 +1,97 @@
+name: servicedesk-lab
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: servicedesk
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Define POSTGRES_ADMIN_PASSWORD}
+      SERVICEDESK_DB_PASSWORD: ${SERVICEDESK_DB_PASSWORD:?Define SERVICEDESK_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./iniciar-db.sh:/docker-entrypoint-initdb.d/iniciar-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "servicedesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/contenedores/Dockerfile
+    environment:
+      SERVICEDESK_DB_HOST: db
+      SERVICEDESK_DB_PASSWORD: ${SERVICEDESK_DB_PASSWORD:?Define SERVICEDESK_DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../../web:/var/www/servicedesk:ro
+      - ./tls:/etc/servicedesk-tls:ro
+
+  prometheus:
+    image: prom/prometheus:v2.53.5
+    ports:
+      - "127.0.0.1:9091:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitorizacion/alertas/servicedesk.yml:/etc/prometheus/rules/servicedesk.yml:ro
+      - prometheus-data:/prometheus
+
+  node:
+    image: prom/node-exporter:v1.10.2
+    command: ["--path.rootfs=/host"]
+    volumes:
+      - /:/host:ro,rslave
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.26.0
+    command: ["--config.file=/config/blackbox.yml"]
+    volumes:
+      - ./blackbox.yml:/config/blackbox.yml:ro
+      - ./tls/servicedesk.crt:/etc/servicedesk-tls/servicedesk.crt:ro
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+
+  receptor:
+    image: python:3.14-slim
+    command: ["python", "/app/receptor.py"]
+    environment:
+      STATE_DIRECTORY: /data
+      SERVICEDESK_WEBHOOK_BIND: 0.0.0.0
+    volumes:
+      - ../operacion/receptor.py:/app/receptor.py:ro
+      - receptor-data:/data
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:3300:3000"
+    volumes:
+      - ./datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ../monitorizacion/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/servicedesk.yml:ro
+      - ../monitorizacion/grafana/servicedesk-operacion.json:/var/lib/grafana/dashboards/servicedesk-operacion.json:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  alertmanager-data:
+  receptor-data:
+  grafana-data:

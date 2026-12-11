@@ -1,0 +1,7 @@
+modules:
+  servicedesk_health:
+    prober: http
+    timeout: 8s
+    http:
+      tls_config:
+        ca_file: /etc/servicedesk-tls/servicedesk.crt
