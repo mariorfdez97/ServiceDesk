@@ -1,0 +1,44 @@
+# ServiceDesk
+
+Una aplicación para registrar incidencias y seguir la conversación de cada una. Si un proyector deja de dar señal, por ejemplo, se puede abrir la incidencia, marcarla como «En curso» y dejar escrito qué cable se ha probado.
+
+La página está en HTML, CSS y JavaScript. Nginx sirve los ficheros de la web y reenvía las peticiones a FastAPI. La API guarda los datos en PostgreSQL.
+
+## Probar la aplicación
+
+La forma más corta de reproducir el servicio en Linux es [arrancar el entorno con Docker Compose](deploy/contenedores/README.md). Crea una base de datos propia y publica la web en `https://localhost:8443/`. Necesitas Docker con Compose, OpenSSL y curl.
+
+Una vez arrancado, desde la raíz del proyecto puedes comprobar el recorrido de una incidencia con Python 3.
+
+```bash
+python3 pruebas/recorrido.py --compose
+```
+
+La prueba crea una incidencia temporal, le cambia el estado, añade un comentario y consulta ambos datos antes de borrarla. En la instalación con systemd se ejecuta en la propia máquina con `python3 pruebas/recorrido.py`.
+
+## Dónde está cada parte
+
+| Fichero o directorio | Contenido |
+| --- | --- |
+| [main.py](main.py) | Rutas HTTP y consultas SQL con parámetros |
+| [schemas.py](schemas.py) y [db.py](db.py) | Validación de datos y conexión con PostgreSQL |
+| [web/](web/) | Formularios, lista de incidencias y comentarios |
+| [metrics.py](metrics.py) | Contadores de peticiones e histograma de duración |
+| [deploy/monitorizacion/](deploy/monitorizacion/) | Prometheus, exportadores, panel de Grafana y alertas |
+| [deploy/operacion/](deploy/operacion/) | Receptor de avisos, copias, restauración y ensayos de laboratorio |
+
+## Cómo comprobar si responde
+
+En `/docs` se pueden enviar peticiones desde Swagger UI. La especificación está en `/openapi.json`.
+
+- `GET /api/ping` comprueba si FastAPI responde.
+- `GET /health` ejecuta `SELECT 1` en PostgreSQL. Si la consulta falla, devuelve 503.
+- `GET /metrics` ofrece los datos que recoge Prometheus en la red interna.
+
+Si se puede leer `/metrics` pero falla `/health`, conviene comprobar primero la conexión con PostgreSQL. El panel de Grafana muestra por separado las dos señales.
+
+## Instalación en la máquina virtual
+
+La [guía de despliegue y operación](docs/operacion.md) explica qué instala cada script y dónde se consultan los fallos. Las plantillas de Nginx usan el dominio de ejemplo `servicedesk.example`. Sustitúyelo por el nombre incluido en el certificado de tu máquina.
+
+El repositorio contiene el código y las plantillas. Los datos de la máquina de prácticas, las credenciales y los registros de los ensayos quedan fuera. Las pruebas que interrumpen servicios o generan carga se reservan para una máquina de laboratorio autorizada.
