@@ -4,6 +4,7 @@ import argparse
 import json
 import ssl
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -13,10 +14,16 @@ def peticion(metodo, ruta, codigo, datos=None):
     if cuerpo is not None:
         solicitud.add_header("Content-Type", "application/json")
 
-    with urlopen(solicitud, context=contexto, timeout=8) as respuesta:
+    try:
+        respuesta = urlopen(solicitud, context=contexto, timeout=8)
+    except HTTPError as error:
+        # Una respuesta 404 o 422 puede ser precisamente la que se está probando.
+        respuesta = error
+
+    with respuesta:
         print(metodo, ruta, respuesta.status)
         if respuesta.status != codigo:
-            raise RuntimeError(f"Se esperaba HTTP {codigo}")
+            raise RuntimeError(f"{metodo} {ruta} devolvió {respuesta.status}. Se esperaba {codigo}.")
         if codigo != 204:
             return json.load(respuesta)
 
