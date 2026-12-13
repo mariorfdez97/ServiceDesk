@@ -69,7 +69,14 @@ if __name__ == "__main__":
         servidor = "https://127.0.0.1:8443"
         raiz = Path(__file__).resolve().parents[1]
         certificado = raiz / "deploy/contenedores/tls/servicedesk.crt"
+        if not certificado.is_file():
+            raise SystemExit("Falta tls/servicedesk.crt. Comprueba el primer arranque de Compose.")
         contexto = ssl.create_default_context(cafile=certificado)
 
-    comprobar()
+    try:
+        comprobar()
+    except (URLError, TimeoutError) as error:
+        raise SystemExit(f"No se pudo conectar con {servidor}. {error}") from None
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None
     print("Estado y comentario verificados. Incidencia de prueba eliminada.")
