@@ -29,9 +29,13 @@ def peticion(metodo, ruta, codigo, datos=None):
 
 
 def comprobar():
+    ping = peticion("GET", "/api/ping", 200)
+    if ping.get("status") != "ok":
+        raise RuntimeError("La API no ha confirmado que esté activa")
+
     salud = peticion("GET", "/health", 200)
-    if salud.get("database") != "ok":
-        raise RuntimeError("La API no puede consultar PostgreSQL")
+    if salud.get("status") != "ok" or salud.get("database") != "ok":
+        raise RuntimeError("La API no ha confirmado el acceso a PostgreSQL")
 
     autores = peticion("GET", "/api/users", 200)
     if not autores:
