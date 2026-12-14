@@ -49,6 +49,14 @@ def comprobar():
     nueva = peticion("POST", "/api/incidents", 201, datos)
     ruta = f"/api/incidents/{nueva['id']}"
     try:
+        if nueva["status"] != "open":
+            raise RuntimeError("La incidencia debería empezar abierta")
+        if peticion("GET", ruta + "/comments", 200) != []:
+            raise RuntimeError("La incidencia nueva ya tiene comentarios")
+        listado = peticion("GET", "/api/incidents", 200)
+        if nueva["id"] not in [fila["id"] for fila in listado]:
+            raise RuntimeError("La incidencia creada no aparece en el listado")
+
         datos["status"] = "in_progress"
         peticion("PUT", ruta, 200, datos)
         guardada = peticion("GET", ruta, 200)
