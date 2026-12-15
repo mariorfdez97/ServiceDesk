@@ -63,6 +63,11 @@ def comprobar():
         if guardada["status"] != datos["status"]:
             raise RuntimeError("No se guardó el nuevo estado")
 
+        cambio_invalido = dict(datos, status="desconocido")
+        peticion("PUT", ruta, 422, cambio_invalido)
+        if peticion("GET", ruta, 200) != guardada:
+            raise RuntimeError("El cambio rechazado ha modificado la incidencia")
+
         comentario = {"user_id": autores[0]["id"], "comment": "Cambio comprobado"}
         creado = peticion("POST", ruta + "/comments", 201, comentario)
         lista = peticion("GET", ruta + "/comments", 200)
