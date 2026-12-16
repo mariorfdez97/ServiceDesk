@@ -80,6 +80,9 @@ def comprobar():
     finally:
         peticion("DELETE", ruta, 204)
 
+    peticion("GET", ruta, 404)
+    peticion("GET", ruta + "/comments", 404)
+
 
 if __name__ == "__main__":
     opciones = argparse.ArgumentParser(description=__doc__)
