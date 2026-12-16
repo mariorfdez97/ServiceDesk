@@ -69,10 +69,14 @@ def comprobar():
             raise RuntimeError("El cambio rechazado ha modificado la incidencia")
 
         comentario = {"user_id": autores[0]["id"], "comment": "Cambio comprobado"}
+        vacio = {"user_id": autores[0]["id"], "comment": "   "}
+        peticion("POST", ruta + "/comments", 422, vacio)
         creado = peticion("POST", ruta + "/comments", 201, comentario)
         lista = peticion("GET", ruta + "/comments", 200)
-        if creado not in lista or creado["comment"] != comentario["comment"]:
-            raise RuntimeError("El comentario recuperado no coincide")
+        if lista != [creado] or creado["comment"] != comentario["comment"]:
+            raise RuntimeError("Los comentarios recuperados no coinciden con el que se guardó")
+        if creado["user_id"] != comentario["user_id"] or creado["incident_id"] != nueva["id"]:
+            raise RuntimeError("El autor o la incidencia del comentario son incorrectos")
     finally:
         peticion("DELETE", ruta, 204)
 
