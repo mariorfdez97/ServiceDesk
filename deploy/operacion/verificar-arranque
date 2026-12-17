@@ -45,6 +45,6 @@ done
 jq -e '[.data.activeTargets[] | select(.health == "up")] | length == 4' <<< "$targets" > /dev/null
 printf 'Alertmanager: '
 curl -fsS http://127.0.0.1:9093/-/ready
-printf 'Eventos conservados en el receptor: '
+printf '\nEventos conservados en el receptor: '
 curl -fsS http://127.0.0.1:9080/events | jq length
 systemctl list-timers servicedesk-backup.timer --no-pager
