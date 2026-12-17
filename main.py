@@ -99,7 +99,7 @@ def database_password():
 
 def connect_db():
     return psycopg.connect(
-        host="127.0.0.1",
+        host=os.getenv("SERVICEDESK_DB_HOST", "127.0.0.1"),
         dbname="servicedesk",
         user="servicedesk_app",
         password=database_password(),
