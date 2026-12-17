@@ -1,12 +1,14 @@
 import os
 from datetime import datetime
 from pathlib import Path as FilePath
+from time import perf_counter
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Path, Response
+from fastapi import FastAPI, HTTPException, Path, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -14,6 +16,45 @@ app = FastAPI(
     title="ServiceDesk",
     description="API REST para gestionar incidencias y sus comentarios.",
 )
+
+
+API_METHODS = {"GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE"}
+REQUESTS = Counter(
+    "servicedesk_http_requests_total",
+    "Peticiones de la API por método, ruta y código HTTP.",
+    ("method", "route", "status"),
+)
+DURATION = Histogram(
+    "servicedesk_http_request_duration_seconds",
+    "Tiempo de respuesta de la API en segundos.",
+    ("method", "route"),
+)
+RUNNING = Gauge("servicedesk_api_running", "El proceso de FastAPI está respondiendo.")
+RUNNING.set(1)
+
+
+@app.middleware("http")
+async def measure_requests(request: Request, call_next):
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+
+    start = perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        method = request.method if request.method in API_METHODS else "OTHER"
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        REQUESTS.labels(method, route, str(status)).inc()
+        DURATION.labels(method, route).observe(perf_counter() - start)
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return Response(generate_latest(), headers={"Content-Type": CONTENT_TYPE_LATEST})
+
 
 INCIDENTS_TAG = "Incidencias"
 COMMENTS_TAG = "Comentarios"
