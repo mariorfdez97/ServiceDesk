@@ -108,6 +108,30 @@ def connect_db():
     )
 
 
+
+class HealthResponse(BaseModel):
+    status: Literal["ok", "degraded"]
+    database: Literal["ok", "unavailable"]
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": HealthResponse, "description": "PostgreSQL no disponible"}},
+    summary="Comprobar el estado de la API y de PostgreSQL",
+)
+def health(response: Response) -> HealthResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        with connect_db() as conn:
+            conn.execute("SELECT 1").fetchone()
+    except psycopg.Error:
+        response.status_code = 503
+        return HealthResponse(status="degraded", database="unavailable")
+
+    return HealthResponse(status="ok", database="ok")
+
+
 @app.get("/api/ping", response_model=PingResponse, summary="Comprobar que la API responde")
 def ping():
     return {"status": "ok"}
