@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-e=$1
-antes=$(cat "$e/boot-antes.txt")
+if [[ $# != 1 || ! -s "$1/boot-antes.txt" ]]; then
+    echo "Uso: $0 DIRECTORIO con el fichero boot-antes.txt del arranque anterior" >&2
+    exit 2
+fi
+
+antes=$(cat "$1/boot-antes.txt")
 ahora=$(cat /proc/sys/kernel/random/boot_id)
-test "$antes" != "$ahora"
+if [[ -z "$antes" || "$antes" == "$ahora" ]]; then
+    echo "No se puede confirmar un reinicio. Revisa boot-antes.txt." >&2
+    exit 1
+fi
 printf 'Arranque anterior: %s\nArranque nuevo: %s\n' "$antes" "$ahora"
 uptime -s
 
