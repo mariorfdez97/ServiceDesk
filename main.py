@@ -45,8 +45,14 @@ async def measure_requests(request: Request, call_next):
         status = response.status_code
         return response
     finally:
-        method = request.method if request.method in API_METHODS else "OTHER"
-        route = getattr(request.scope.get("route"), "path", "unmatched")
+        method = request.method
+        if method not in API_METHODS:
+            method = "OTHER"
+
+        # Agrupar por ruta evita crear una serie de métricas por cada ID.
+        route = "unmatched"
+        if request.scope.get("route") is not None:
+            route = request.scope["route"].path
         REQUESTS.labels(method, route, str(status)).inc()
         DURATION.labels(method, route).observe(perf_counter() - start)
 
@@ -86,8 +92,68 @@ class CommentResponse(BaseModel):
     created_at: datetime
 
 
-INCIDENT_NOT_FOUND = {404: {"model": ApiError, "description": "Incidencia no encontrada"}}
+class HealthResponse(BaseModel):
+    status: Literal["ok", "degraded"]
+    database: Literal["ok", "unavailable"]
 
+
+class IncidentCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "title": "Impresora sin conexión",
+                    "description": "La impresora de la oficina no responde",
+                    "priority": "medium",
+                }
+            ]
+        }
+    )
+
+    title: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    priority: Literal["low", "medium", "high"]
+
+
+class IncidentUpdate(IncidentCreate):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "title": "Impresora sin conexión",
+                    "description": "La impresora de la oficina no responde",
+                    "priority": "medium",
+                    "status": "in_progress",
+                }
+            ]
+        }
+    )
+
+    status: Literal["open", "in_progress", "closed"]
+
+
+class CommentCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "user_id": 1,
+                    "comment": "He revisado la conexión.",
+                }
+            ]
+        }
+    )
+
+    user_id: int = Field(gt=0, le=2**63 - 1)
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class UserResponse(BaseModel):
+    id: int
+    name: str
+
+
+INCIDENT_NOT_FOUND = {404: {"model": ApiError, "description": "Incidencia no encontrada"}}
 
 
 def database_password():
@@ -100,18 +166,12 @@ def database_password():
 def connect_db():
     return psycopg.connect(
         host=os.getenv("SERVICEDESK_DB_HOST", "127.0.0.1"),
-        dbname="servicedesk",
+        dbname=os.getenv("SERVICEDESK_DB_NAME", "servicedesk"),
         user="servicedesk_app",
         password=database_password(),
         connect_timeout=5,
         row_factory=dict_row,
     )
-
-
-
-class HealthResponse(BaseModel):
-    status: Literal["ok", "degraded"]
-    database: Literal["ok", "unavailable"]
 
 
 @app.get(
@@ -152,14 +212,6 @@ def list_incidents():
         ).fetchall()
 
 
-class IncidentCreate(BaseModel):
-    model_config = ConfigDict(json_schema_extra={"examples": [{'title': 'Impresora sin conexión', 'description': 'La impresora de la oficina no responde', 'priority': 'medium'}]})
-
-    title: str = Field(min_length=1)
-    description: str = Field(min_length=1)
-    priority: Literal["low", "medium", "high"]
-
-
 @app.post(
     "/api/incidents", tags=[INCIDENTS_TAG], response_model=IncidentResponse,
     status_code=201, summary="Crear una incidencia",
@@ -195,12 +247,6 @@ def get_incident(incident_id: int):
         raise HTTPException(status_code=404, detail="Incidencia no encontrada")
 
     return incident
-
-
-class IncidentUpdate(IncidentCreate):
-    model_config = ConfigDict(json_schema_extra={"examples": [{'title': 'Impresora sin conexión', 'description': 'La impresora de la oficina no responde', 'priority': 'medium', 'status': 'in_progress'}]})
-
-    status: Literal["open", "in_progress", "closed"]
 
 
 @app.put(
@@ -252,15 +298,10 @@ def delete_incident(incident_id: int) -> Response:
     return Response(status_code=204)
 
 
-class CommentCreate(BaseModel):
-    model_config = ConfigDict(json_schema_extra={"examples": [{'user_id': 1, 'comment': 'He revisado la conexión.'}]})
-
-    user_id: int = Field(gt=0, le=2**63 - 1)
-    comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
-
 @app.get(
-    "/api/incidents/{incident_id}/comments", tags=[COMMENTS_TAG], response_model=list[CommentResponse],
+    "/api/incidents/{incident_id}/comments",
+    tags=[COMMENTS_TAG],
+    response_model=list[CommentResponse],
     responses=INCIDENT_NOT_FOUND, summary="Listar los comentarios de una incidencia",
 )
 def list_comments(incident_id: Annotated[int, Path(gt=0, le=2**63 - 1)]):
@@ -279,12 +320,18 @@ def list_comments(incident_id: Annotated[int, Path(gt=0, le=2**63 - 1)]):
     if not rows:
         raise HTTPException(status_code=404, detail="Incidencia no encontrada")
 
-    return [row for row in rows if row["id"] is not None]
+    # El LEFT JOIN conserva la incidencia aunque todavía no tenga comentarios.
+    if rows[0]["id"] is None:
+        return []
+    return rows
 
 
 @app.post(
-    "/api/incidents/{incident_id}/comments", tags=[COMMENTS_TAG], response_model=CommentResponse,
-    status_code=201, responses={404: {"model": ApiError, "description": "Incidencia o usuario no encontrado"}},
+    "/api/incidents/{incident_id}/comments",
+    tags=[COMMENTS_TAG],
+    response_model=CommentResponse,
+    status_code=201,
+    responses={404: {"model": ApiError, "description": "Incidencia o usuario no encontrado"}},
     summary="Añadir un comentario",
 )
 def create_comment(
@@ -315,11 +362,6 @@ app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="web-assets
 @app.get("/", include_in_schema=False)
 def web_interface():
     return FileResponse(WEB_DIR / "index.html")
-
-
-class UserResponse(BaseModel):
-    id: int
-    name: str
 
 
 @app.get("/api/users", tags=[COMMENTS_TAG], response_model=list[UserResponse], summary="Listar autores")
