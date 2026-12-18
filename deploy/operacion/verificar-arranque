@@ -28,10 +28,10 @@ done
 pg_isready
 cert=/etc/ssl/certs/servicedesk.crt
 printf 'HTTPS /health: '
-curl -fsS --cacert "$cert" https://localhost/health |
+curl -fsS --max-time 10 --cacert "$cert" https://localhost/health |
     jq -ce 'select(.status == "ok" and .database == "ok")'
 printf 'Grafana: '
-curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/health |
+curl -fsS --max-time 10 --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/health |
     jq -ce 'select(.database == "ok") | {database,version}'
 
 prom=http://127.0.0.1:9090/api/v1/targets
@@ -44,7 +44,7 @@ destinos_listos() {
 }
 
 for intento in {1..20}; do
-    if targets=$(curl -fsS "$prom") && destinos_listos "$targets"; then
+    if targets=$(curl -fsS --max-time 10 "$prom") && destinos_listos "$targets"; then
         jq -r '.data.activeTargets[] | [.labels.job,.health] | @tsv' <<< "$targets"
         break
     fi
@@ -56,7 +56,7 @@ for intento in {1..20}; do
 done
 
 printf 'Alertmanager: '
-curl -fsS http://127.0.0.1:9093/-/ready
+curl -fsS --max-time 10 http://127.0.0.1:9093/-/ready
 printf '\nEventos conservados en el receptor: '
-curl -fsS http://127.0.0.1:9080/events | jq length
+curl -fsS --max-time 10 http://127.0.0.1:9080/events | jq length
 systemctl list-timers servicedesk-backup.timer --no-pager
