@@ -35,16 +35,26 @@ curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/ap
     jq -ce 'select(.database == "ok") | {database,version}'
 
 prom=http://127.0.0.1:9090/api/v1/targets
-for attempt in {1..20}; do
-    if targets=$(curl -fsS "$prom") && jq -e '
-        [.data.activeTargets[] | select(.health == "up")] | length == 4
-    ' <<< "$targets" > /dev/null; then
+destinos_listos() {
+    local activos nombre
+    activos=$(jq -r '.data.activeTargets[] | select(.health == "up") | .labels.job' <<< "$1") || return 1
+    for nombre in node prometheus servicedesk servicedesk-health; do
+        grep -Fxq "$nombre" <<< "$activos" || return 1
+    done
+}
+
+for intento in {1..20}; do
+    if targets=$(curl -fsS "$prom") && destinos_listos "$targets"; then
         jq -r '.data.activeTargets[] | [.labels.job,.health] | @tsv' <<< "$targets"
         break
     fi
+    if [[ $intento == 20 ]]; then
+        echo "Prometheus no tiene activos todos los destinos de ServiceDesk." >&2
+        exit 1
+    fi
     sleep 3
 done
-jq -e '[.data.activeTargets[] | select(.health == "up")] | length == 4' <<< "$targets" > /dev/null
+
 printf 'Alertmanager: '
 curl -fsS http://127.0.0.1:9093/-/ready
 printf '\nEventos conservados en el receptor: '
