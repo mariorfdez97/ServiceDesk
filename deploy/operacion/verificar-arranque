@@ -28,9 +28,11 @@ done
 pg_isready
 cert=/etc/ssl/certs/servicedesk.crt
 printf 'HTTPS /health: '
-curl -fsS --cacert "$cert" https://localhost/health
-printf '\nGrafana: '
-curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/health | jq -c '{database,version}'
+curl -fsS --cacert "$cert" https://localhost/health |
+    jq -ce 'select(.status == "ok" and .database == "ok")'
+printf 'Grafana: '
+curl -fsS --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/api/health |
+    jq -ce 'select(.database == "ok") | {database,version}'
 
 prom=http://127.0.0.1:9090/api/v1/targets
 for attempt in {1..20}; do
