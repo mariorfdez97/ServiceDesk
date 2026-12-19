@@ -1,177 +1,28 @@
-import os
-from datetime import datetime
 from pathlib import Path as FilePath
-from time import perf_counter
-from typing import Annotated, Literal
+from typing import Annotated
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi import FastAPI, HTTPException, Path, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
-from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from db import connect_db
+from metrics import setup_metrics
+from schemas import (
+    ApiError, CommentCreate, CommentResponse, HealthResponse,
+    IncidentCreate, IncidentResponse, IncidentUpdate, PingResponse, UserResponse,
+)
+
 
 app = FastAPI(
     title="ServiceDesk",
     description="API REST para gestionar incidencias y sus comentarios.",
 )
-
-
-API_METHODS = {"GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE"}
-REQUESTS = Counter(
-    "servicedesk_http_requests_total",
-    "Peticiones de la API por método, ruta y código HTTP.",
-    ("method", "route", "status"),
-)
-DURATION = Histogram(
-    "servicedesk_http_request_duration_seconds",
-    "Tiempo de respuesta de la API en segundos.",
-    ("method", "route"),
-)
-RUNNING = Gauge("servicedesk_api_running", "El proceso de FastAPI está respondiendo.")
-RUNNING.set(1)
-
-
-@app.middleware("http")
-async def measure_requests(request: Request, call_next):
-    if not request.url.path.startswith("/api/"):
-        return await call_next(request)
-
-    start = perf_counter()
-    status = 500
-    try:
-        response = await call_next(request)
-        status = response.status_code
-        return response
-    finally:
-        method = request.method
-        if method not in API_METHODS:
-            method = "OTHER"
-
-        # Agrupar por ruta evita crear una serie de métricas por cada ID.
-        route = "unmatched"
-        if request.scope.get("route") is not None:
-            route = request.scope["route"].path
-        REQUESTS.labels(method, route, str(status)).inc()
-        DURATION.labels(method, route).observe(perf_counter() - start)
-
-
-@app.get("/metrics", include_in_schema=False)
-def metrics():
-    return Response(generate_latest(), headers={"Content-Type": CONTENT_TYPE_LATEST})
-
+setup_metrics(app)
 
 INCIDENTS_TAG = "Incidencias"
 COMMENTS_TAG = "Comentarios"
-
-
-class PingResponse(BaseModel):
-    status: Literal["ok"]
-
-
-class ApiError(BaseModel):
-    detail: str
-
-
-class IncidentResponse(BaseModel):
-    id: int
-    title: str
-    description: str
-    priority: Literal["low", "medium", "high"]
-    status: Literal["open", "in_progress", "closed"]
-    created_at: datetime
-    updated_at: datetime
-
-
-class CommentResponse(BaseModel):
-    id: int
-    incident_id: int
-    user_id: int
-    comment: str
-    created_at: datetime
-
-
-class HealthResponse(BaseModel):
-    status: Literal["ok", "degraded"]
-    database: Literal["ok", "unavailable"]
-
-
-class IncidentCreate(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "title": "Impresora sin conexión",
-                    "description": "La impresora de la oficina no responde",
-                    "priority": "medium",
-                }
-            ]
-        }
-    )
-
-    title: str = Field(min_length=1)
-    description: str = Field(min_length=1)
-    priority: Literal["low", "medium", "high"]
-
-
-class IncidentUpdate(IncidentCreate):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "title": "Impresora sin conexión",
-                    "description": "La impresora de la oficina no responde",
-                    "priority": "medium",
-                    "status": "in_progress",
-                }
-            ]
-        }
-    )
-
-    status: Literal["open", "in_progress", "closed"]
-
-
-class CommentCreate(BaseModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "examples": [
-                {
-                    "user_id": 1,
-                    "comment": "He revisado la conexión.",
-                }
-            ]
-        }
-    )
-
-    user_id: int = Field(gt=0, le=2**63 - 1)
-    comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-
-
-class UserResponse(BaseModel):
-    id: int
-    name: str
-
-
 INCIDENT_NOT_FOUND = {404: {"model": ApiError, "description": "Incidencia no encontrada"}}
-
-
-def database_password():
-    credentials = os.environ.get("CREDENTIALS_DIRECTORY")
-    if credentials:
-        return (FilePath(credentials) / "db-password").read_text(encoding="utf-8")
-    return os.environ["SERVICEDESK_DB_PASSWORD"]
-
-
-def connect_db():
-    return psycopg.connect(
-        host=os.getenv("SERVICEDESK_DB_HOST", "127.0.0.1"),
-        dbname=os.getenv("SERVICEDESK_DB_NAME", "servicedesk"),
-        user="servicedesk_app",
-        password=database_password(),
-        connect_timeout=5,
-        row_factory=dict_row,
-    )
 
 
 @app.get(
