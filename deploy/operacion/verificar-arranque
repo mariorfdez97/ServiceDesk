@@ -58,5 +58,5 @@ done
 printf 'Alertmanager: '
 curl -fsS --max-time 10 http://127.0.0.1:9093/-/ready
 printf '\nEventos conservados en el receptor: '
-curl -fsS --max-time 10 http://127.0.0.1:9080/events | jq length
+curl -fsS --max-time 10 http://127.0.0.1:9080/events | jq -e 'select(type == "array") | length'
 systemctl list-timers servicedesk-backup.timer --no-pager
