@@ -40,6 +40,22 @@ def comprobar_restauracion(carpeta):
     print(f"Restauración: coinciden la incidencia {incidencia['id']} y el comentario {comentario['id']}.")
 
 
+def comprobar_alertas(carpeta):
+    for caso in ("api", "db", "cpu", "disco", "http5xx"):
+        datos = json.loads((carpeta / f"{caso}.json").read_text(encoding="utf-8"))
+        nombre = datos["prometheus"]["labels"]["alertname"]
+        aviso = datos["alertmanager"]
+        notificacion = datos["receptor"]["notification"]
+        if aviso["labels"]["alertname"] != nombre or notificacion["status"] != "firing":
+            raise ValueError(f"{caso}: se esperaba la alerta activa {nombre}")
+        for alerta in notificacion["alerts"]:
+            if alerta["labels"]["alertname"] == nombre and alerta["fingerprint"] == aviso["fingerprint"]:
+                break
+        else:
+            raise ValueError(f"{caso}: el receptor no tiene el aviso de Alertmanager")
+        print(f"{nombre}: misma alerta en Prometheus, Alertmanager y el receptor.")
+
+
 if __name__ == "__main__":
     opciones = argparse.ArgumentParser(description=__doc__)
     opciones.add_argument("carpeta", type=Path, help="Directorio de evidencias de la parte 2")
@@ -47,5 +63,6 @@ if __name__ == "__main__":
     try:
         comprobar_carga(carpeta / "fase-09/carga.jsonl")
         comprobar_restauracion(carpeta / "fase-12")
+        comprobar_alertas(carpeta / "fase-14")
     except (OSError, ValueError, KeyError) as error:
         raise SystemExit(f"No se han podido verificar los datos. {error}") from None
