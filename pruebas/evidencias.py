@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 
 
@@ -53,7 +54,12 @@ def comprobar_alertas(carpeta):
                 break
         else:
             raise ValueError(f"{caso}: el receptor no tiene el aviso de Alertmanager")
-        print(f"{nombre}: misma alerta en Prometheus, Alertmanager y el receptor.")
+        inicio = datetime.fromisoformat(datos["inicio"])
+        recibido = datetime.fromisoformat(datos["receptor"]["receivedAt"])
+        demora = (recibido - inicio).total_seconds()
+        if demora < 0:
+            raise ValueError(f"{caso}: el aviso es anterior al incidente")
+        print(f"{nombre}: recibido a los {demora:.2f} s, comprobado a los {datos['entrega_segundos']:.2f} s.")
 
 
 if __name__ == "__main__":
