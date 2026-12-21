@@ -11,6 +11,8 @@ def comprobar_carga(fichero):
     errores = 0
     with fichero.open(encoding="utf-8") as datos:
         for linea in datos:
+            if not linea.strip():
+                continue
             tramo = json.loads(linea)
             codigos = tramo["status_codes"]
             if sum(codigos.values()) != tramo["requests"]:
@@ -23,7 +25,7 @@ def comprobar_carga(fichero):
 
     if total == 0:
         raise ValueError("El fichero de carga no contiene peticiones")
-    print(f"Carga: {total} peticiones, {total - errores} con HTTP 200 y {errores} fallidas.")
+    print(f"Carga: {total} peticiones. Respuestas HTTP 200: {total - errores}. Fallos: {errores}.")
 
 
 def comprobar_restauracion(carpeta):
