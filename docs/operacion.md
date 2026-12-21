@@ -29,6 +29,23 @@ cert=/etc/ssl/certs/servicedesk.crt
 curl -i --cacert "$cert" https://localhost/health
 ```
 
+## Comprobar un reinicio
+
+Para comparar dos arranques de la misma máquina guarda primero el identificador de Linux. Ejecuta las órdenes desde la raíz del proyecto.
+
+```bash
+mkdir -p evidencias/reinicio
+cat /proc/sys/kernel/random/boot_id > evidencias/reinicio/boot-antes.txt
+```
+
+Tras el siguiente reinicio previsto, vuelve a la misma carpeta. Conserva el identificador anterior hasta ejecutar esta comprobación.
+
+```bash
+bash deploy/operacion/verificar-arranque evidencias/reinicio
+```
+
+El script necesita Bash, curl, jq, pg_isready y el certificado del despliegue. Comprueba los servicios, las respuestas de salud y los destinos de Prometheus por nombre. Si falta `servicedesk-health`, revisa la sonda HTTPS aunque el resto de destinos esté activo.
+
 ## Dónde mirar cuando falla una consulta
 
 | Síntoma | Primera comprobación |
