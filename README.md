@@ -55,6 +55,10 @@ En `/docs` se pueden enviar peticiones desde Swagger UI. La especificación est�
 
 Si se puede leer `/metrics` pero falla `/health`, conviene comprobar primero la conexión con PostgreSQL. El panel de Grafana muestra por separado las dos señales.
 
+## Cómo cambió la API
+
+En la rama [evolucion-api](https://github.com/mariorfdez97/ServiceDesk/commits/evolucion-api/) se pueden comparar seis copias de trabajo. Por ejemplo, se ve [cuándo se añadió la comprobación de PostgreSQL](https://github.com/mariorfdez97/ServiceDesk/commit/ad8688819e74ced9fa03ff007a63b1ffaa72b853) y [cómo se dividió main.py en cuatro módulos](https://github.com/mariorfdez97/ServiceDesk/commit/d7769970b73efc11be800f75f0975cb01a629aa1). Las fechas de los títulos corresponden a las copias conservadas. La importación se hizo después.
+
 ## Instalación en la máquina virtual
 
 La [guía de despliegue y operación](docs/operacion.md) explica qué instala cada script y dónde se consultan los fallos. Las plantillas de Nginx usan el dominio de ejemplo `servicedesk.example`. Sustitúyelo por el nombre incluido en el certificado de tu máquina.
