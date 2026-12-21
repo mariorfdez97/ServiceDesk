@@ -32,16 +32,27 @@ openssl req -x509 -newkey rsa:3072 -days 365 -noenc -subj '/CN=localhost' \
 chmod 644 tls/servicedesk.crt
 ```
 
+## Si falla el primer arranque
+
+Si aparece `no configuration file provided`, comprueba con `pwd` y `ls` que estás en la carpeta de `compose.yml`. Si Compose pide `GRAFANA_ADMIN_PASSWORD`, comprueba que existe el fichero oculto con `ls -l .env`. La orden `docker compose config --quiet` valida las variables sin imprimir su contenido.
+
+En Ubuntu, si Docker indica que no se puede conectar al socket, comprueba el demonio con `systemctl is-active docker`. Si está parado, inícialo con `sudo systemctl start docker`. Para ejecutar las órdenes de Docker puedes necesitar `sudo`.
+
 ## Arranque y comprobación
 
 ```bash
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
-curl --cacert tls/servicedesk.crt https://localhost:8443/health
 ```
 
-Espera a que PostgreSQL figure como `healthy`. Al terminar el arranque, la última orden devuelve `{"status":"ok","database":"ok"}`. El certificado es autofirmado. El navegador puede avisar de que aún no confía en él.
+Espera a que PostgreSQL figure como `healthy` y la API haya arrancado. Prueba después el acceso por HTTPS.
+
+```bash
+curl -fsS --cacert tls/servicedesk.crt https://localhost:8443/health
+```
+
+Si la aplicación puede consultar la base de datos, la orden devuelve `{"status":"ok","database":"ok"}`. El certificado es autofirmado. El navegador puede avisar de que aún no confía en él.
 
 | Servicio | Dirección |
 | --- | --- |
