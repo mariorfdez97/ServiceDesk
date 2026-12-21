@@ -14,7 +14,25 @@ Una vez arrancado, desde la raíz del proyecto puedes comprobar el recorrido de 
 python3 pruebas/recorrido.py --compose
 ```
 
-La prueba crea una incidencia temporal, le cambia el estado, añade un comentario y consulta ambos datos antes de borrarla. En la instalación con systemd se ejecuta en la propia máquina con `python3 pruebas/recorrido.py`.
+El script comprueba la salud de la API y crea una incidencia temporal. Le cambia el estado, comprueba que un cambio inválido se rechaza y añade un comentario. Al terminar la elimina y consulta de nuevo las dos rutas. Los códigos 422 y 404 de esos casos son los esperados.
+
+En la instalación con systemd se ejecuta en la propia máquina con `python3 pruebas/recorrido.py`.
+
+## Revisar las pruebas sin tocar los servicios
+
+Si tienes los registros de los ensayos, indica la carpeta que contiene las fases 09, 12 y 14. Esta comprobación utiliza solo la biblioteca estándar de Python y lee los archivos sin modificar la base de datos.
+
+```bash
+python3 pruebas/evidencias.py evidencias/parte-2
+```
+
+El programa vuelve a contar las peticiones, compara los registros restaurados y busca en el receptor la huella de cada alerta. Muestra cuándo se recibió y cuándo se detectó en la consulta siguiente.
+
+Para probar el diagnóstico de arranque con respuestas simuladas en Linux necesitas Bash y jq. No se reinicia la máquina.
+
+```bash
+bash pruebas/arranque.sh
+```
 
 ## Dónde está cada parte
 
